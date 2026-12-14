@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>保單健診系統</title>
+<meta name="description" content="輸入基本資料與現有保單保額，立即試算壽險、意外險、重大傷病、醫療險、失能扶助的保障缺口。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<style>
+  :root{
+    --bg:#f3f5f7;
+    --surface:#ffffff;
+    --surface-sunken:#f7f8fa;
+    --ink:#121417;
+    --ink-soft:#52545a;
+    --ink-faint:#898781;
+    --line:#e1e0d9;
+    --accent:#2a78d6;
+    --accent-dark:#184f95;
+    --accent-soft:#e7f0fc;
+    --good:#0ca30c;
+    --good-soft:#e5f6e5;
+    --warning:#b4790b;
+    --warning-soft:#fdf0d6;
+    --critical:#d03b3b;
+    --critical-soft:#fbe6e6;
+    --shadow:rgba(18,20,23,0.08);
+    color-scheme: light;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:"Noto Sans TC","Segoe UI",system-ui,-apple-system,sans-serif;
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+  }
+  .page{max-width:880px;margin:0 auto;padding:1.5rem 1.25rem 5rem;}
+  header.top{padding:1.75rem 0 1.25rem;text-align:center;}
+  header.top h1{font-size:clamp(1.5rem,4vw,1.9rem);font-weight:900;margin:0 0 0.4rem;}
+  header.top p{color:var(--ink-soft);margin:0 auto;max-width:36rem;font-size:0.95rem;}
+  .disclaimer-chip{
+    display:inline-flex;align-items:center;gap:0.4rem;margin-top:0.9rem;
+    background:var(--accent-soft);color:var(--accent-dark);
+    border-radius:999px;padding:0.4rem 0.9rem;font-size:0.82rem;font-weight:500;
+  }
+
+  .card{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:1rem;
+    padding:1.5rem 1.5rem 1.75rem;
+    margin-bottom:1.25rem;
+    box-shadow:0 1px 2px var(--shadow);
+  }
+  .card h2{font-size:1.05rem;font-weight:700;margin:0 0 0.2rem;display:flex;align-items:center;gap:0.5rem;}
+  .card h2 .step-no{
+    display:inline-flex;align-items:center;justify-content:center;
+    width:1.6rem;height:1.6rem;border-radius:50%;
+    background:var(--accent);color:#fff;font-size:0.85rem;font-weight:700;flex:none;
+  }
+  .section-hint{color:var(--ink-faint);font-size:0.85rem;margin:0 0 1.1rem;}
+
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:0.9rem 1rem;}
+  @media (max-width:560px){.grid{grid-template-columns:1fr;}}
+  .field{display:flex;flex-direction:column;gap:0.35rem;}
+  .field.full{grid-column:1 / -1;}
+  .field label{font-size:0.85rem;font-weight:500;color:var(--ink-soft);}
+  .field .unit-row{position:relative;display:flex;align-items:center;}
+  .field input[type="number"],.field select{
+    width:100%;
+    padding:0.6rem 2.6rem 0.6rem 0.75rem;
+    border:1px solid var(--line);
+    border-radius:0.6rem;
+    font-size:0.95rem;
+    font-family:inherit;
+    background:var(--surface-sunken);
+    color:var(--ink);
+  }
+  .field select{padding-right:0.75rem;appearance:auto;}
+  .field input:focus,.field select:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent);}
+  .field .unit{
+    position:absolute;right:0.75rem;color:var(--ink-faint);font-size:0.82rem;pointer-events:none;
+  }
+  .field .hint{font-size:0.78rem;color:var(--ink-faint);}
+
+  .actions{display:flex;gap:0.75rem;margin-top:1.5rem;flex-wrap:wrap;}
+  .btn{
+    border:none;border-radius:0.65rem;padding:0.75rem 1.4rem;font-size:0.95rem;font-weight:700;
+    cursor:pointer;font-family:inherit;
+  }
+  .btn.primary{background:var(--accent);color:#fff;}
+  .btn.primary:hover{background:var(--accent-dark);}
+  .btn.ghost{background:transparent;color:var(--ink-soft);border:1px solid var(--line);}
+  .btn.ghost:hover{background:var(--surface-sunken);}
+  .btn:disabled{opacity:0.5;cursor:not-allowed;}
+
+  /* report */
+  .score-block{display:flex;align-items:center;gap:1.5rem;flex-wrap:wrap;margin-bottom:1.5rem;}
+  .score-ring{
+    width:7.5rem;height:7.5rem;border-radius:50%;flex:none;
+    display:flex;align-items:center;justify-content:center;position:relative;
+  }
+  .score-ring .ring-inner{
+    width:5.9rem;height:5.9rem;border-radius:50%;background:var(--surface);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+  }
+  .score-ring .ring-inner .num{font-size:1.8rem;font-weight:900;line-height:1;}
+  .score-ring .ring-inner .lbl{font-size:0.7rem;color:var(--ink-faint);margin-top:0.2rem;}
+  .score-text h3{margin:0 0 0.3rem;font-size:1.15rem;}
+  .score-text p{margin:0;color:var(--ink-soft);font-size:0.9rem;max-width:28rem;}
+  .status-pill{
+    display:inline-flex;align-items:center;gap:0.3rem;
+    border-radius:999px;padding:0.15rem 0.65rem;font-size:0.8rem;font-weight:700;margin-bottom:0.4rem;
+  }
+  .status-pill.good{background:var(--good-soft);color:var(--good);}
+  .status-pill.warning{background:var(--warning-soft);color:var(--warning);}
+  .status-pill.critical{background:var(--critical-soft);color:var(--critical);}
+
+  .category{padding:1rem 0;border-top:1px solid var(--line);}
+  .category:first-of-type{border-top:none;padding-top:0;}
+  .category-head{display:flex;align-items:center;justify-content:space-between;gap:0.75rem;margin-bottom:0.5rem;flex-wrap:wrap;}
+  .category-head .name{font-weight:700;font-size:0.98rem;display:flex;align-items:center;gap:0.45rem;}
+  .category-head .pill{
+    display:inline-flex;align-items:center;gap:0.3rem;font-size:0.78rem;font-weight:700;
+    border-radius:999px;padding:0.15rem 0.6rem;flex:none;
+  }
+  .pill.good{background:var(--good-soft);color:var(--good);}
+  .pill.warning{background:var(--warning-soft);color:var(--warning);}
+  .pill.critical{background:var(--critical-soft);color:var(--critical);}
+  .bar-track{height:0.6rem;border-radius:999px;background:var(--surface-sunken);border:1px solid var(--line);overflow:hidden;}
+  .bar-fill{height:100%;border-radius:999px;transition:width 0.4s ease;}
+  .bar-fill.good{background:var(--good);}
+  .bar-fill.warning{background:var(--warning);}
+  .bar-fill.critical{background:var(--critical);}
+  .category-numbers{display:flex;justify-content:space-between;font-size:0.82rem;color:var(--ink-soft);margin-top:0.4rem;}
+  .category-numbers b{color:var(--ink);font-weight:700;}
+
+  .advice-block{margin-top:0.5rem;}
+  .advice-block h3{font-size:1rem;margin:0 0 0.75rem;}
+  .advice-item{
+    display:flex;gap:0.7rem;padding:0.85rem 0;border-top:1px solid var(--line);
+  }
+  .advice-item:first-of-type{border-top:none;}
+  .advice-item .rank{
+    flex:none;width:1.6rem;height:1.6rem;border-radius:50%;background:var(--critical-soft);color:var(--critical);
+    display:flex;align-items:center;justify-content:center;font-size:0.8rem;font-weight:800;
+  }
+  .advice-item p{margin:0;font-size:0.9rem;color:var(--ink-soft);}
+  .advice-item p b{color:var(--ink);}
+  .all-good{
+    display:flex;align-items:center;gap:0.6rem;padding:1rem;background:var(--good-soft);
+    color:var(--good);border-radius:0.7rem;font-weight:700;font-size:0.92rem;
+  }
+
+  .report-actions{display:flex;gap:0.75rem;margin-top:1.5rem;flex-wrap:wrap;}
+
+  details.methodology{
+    background:var(--surface);border:1px solid var(--line);border-radius:1rem;
+    padding:1.1rem 1.5rem;margin-bottom:1.25rem;
+  }
+  details.methodology summary{cursor:pointer;font-weight:700;font-size:0.95rem;}
+  details.methodology .m-body{margin-top:0.9rem;font-size:0.86rem;color:var(--ink-soft);}
+  details.methodology .m-body h4{font-size:0.88rem;color:var(--ink);margin:1rem 0 0.3rem;}
+  details.methodology .m-body h4:first-child{margin-top:0;}
+  details.methodology .m-body ul{margin:0.2rem 0;padding-left:1.2rem;}
+
+  footer.bottom{text-align:center;color:var(--ink-faint);font-size:0.78rem;padding-top:0.5rem;}
+
+  @media print{
+    body{background:#fff;}
+    header.top .disclaimer-chip,.actions,.report-actions,details.methodology,#form-section{display:none !important;}
+    .card{box-shadow:none;border:1px solid #ccc;}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="top">
+    <h1>保單健診系統</h1>
+    <p>輸入基本資料與目前保單的保額，立即試算壽險、意外險、重大傷病、住院醫療、失能扶助五大類保障是否足夠，並看出缺口在哪裡。</p>
+    <div class="disclaimer-chip">僅供參考，非正式保險或財務規劃建議</div>
+  </header>
+
+  <section id="form-section" class="card">
+    <h2><span class="step-no">1</span>基本資料</h2>
+    <p class="section-hint">用來估算家庭在你身故或失能後，需要被保障多久、多少金額。</p>
+    <div class="grid">
+      <div class="field">
+        <label for="age">年齡</label>
+        <div class="unit-row"><input type="number" id="age" min="18" max="90" placeholder="例如 35"><span class="unit">歲</span></div>
+      </div>
+      <div class="field">
+        <label for="occupation">職業風險等級</label>
+        <div class="unit-row">
+          <select id="occupation">
+            <option value="low">低（內勤 / 辦公室）</option>
+            <option value="mid" selected>中（常需外出奔波）</option>
+            <option value="high">高（體力 / 高空 / 高風險作業）</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="income">個人年收入</label>
+        <div class="unit-row"><input type="number" id="income" min="0" placeholder="例如 80"><span class="unit">萬元</span></div>
+      </div>
+      <div class="field">
+        <label for="expense">家庭年支出</label>
+        <div class="unit-row"><input type="number" id="expense" min="0" placeholder="留空則估算"><span class="unit">萬元</span></div>
+        <span class="hint">不填寫時，以年收入的 70% 估算</span>
+      </div>
+      <div class="field">
+        <label for="debt">房貸及其他負債餘額</label>
+        <div class="unit-row"><input type="number" id="debt" min="0" placeholder="例如 300"><span class="unit">萬元</span></div>
+      </div>
+      <div class="field">
+        <label for="kids">扶養子女人數</label>
+        <div class="unit-row"><input type="number" id="kids" min="0" placeholder="例如 1"><span class="unit">人</span></div>
+      </div>
+      <div class="field">
+        <label for="minKidAge">最小子女年齡</label>
+        <div class="unit-row"><input type="number" id="minKidAge" min="0" max="25" placeholder="無子女可留空"><span class="unit">歲</span></div>
+        <span class="hint">用來估算還需扶養幾年（扶養至 22 歲）</span>
+      </div>
+    </div>
+
+    <h2 style="margin-top:1.75rem;"><span class="step-no">2</span>現有保單盤點</h2>
+    <p class="section-hint">把手上所有保單同類保障的保額加總填入即可，不用分別列出每張保單。</p>
+    <div class="grid">
+      <div class="field">
+        <label for="curLife">壽險保額（身故 / 完全失能）</label>
+        <div class="unit-row"><input type="number" id="curLife" min="0" placeholder="例如 200"><span class="unit">萬元</span></div>
+      </div>
+      <div class="field">
+        <label for="curAccident">意外險保額</label>
+        <div class="unit-row"><input type="number" id="curAccident" min="0" placeholder="例如 100"><span class="unit">萬元</span></div>
+      </div>
+      <div class="field">
+        <label for="curCritical">重大傷病 / 癌症 / 重大疾病保額</label>
+        <div class="unit-row"><input type="number" id="curCritical" min="0" placeholder="例如 50"><span class="unit">萬元</span></div>
+      </div>
+      <div class="field">
+        <label for="curDailyMed">住院醫療日額</label>
+        <div class="unit-row"><input type="number" id="curDailyMed" min="0" placeholder="例如 1500"><span class="unit">元/天</span></div>
+      </div>
+      <div class="field">
+        <label for="curDisability">失能扶助 / 長照月給付</label>
+        <div class="unit-row"><input type="number" id="curDisability" min="0" placeholder="例如 0"><span class="unit">元/月</span></div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn primary" id="calcBtn">開始健診</button>
+      <button class="btn ghost" id="resetBtn">清除重填</button>
+    </div>
+  </section>
+
+  <section id="report-section" class="card" hidden>
+    <h2 style="margin-bottom:1.2rem;">健診報告</h2>
+    <div class="score-block">
+      <div class="score-ring" id="scoreRing">
+        <div class="ring-inner">
+          <span class="num" id="scoreNum">0</span>
+          <span class="lbl">總分</span>
+        </div>
+      </div>
+      <div class="score-text">
+        <div class="status-pill" id="scorePill">—</div>
+        <h3 id="scoreTitle"></h3>
+        <p id="scoreDesc"></p>
+      </div>
+    </div>
+
+    <div class="category-list" id="categoryList"></div>
+
+    <div class="advice-block">
+      <h3>優先建議</h3>
+      <div id="adviceBlock"></div>
+    </div>
+
+    <div class="report-actions">
+      <button class="btn ghost" id="printBtn">列印 / 匯出 PDF</button>
+    </div>
+  </section>
+
+  <details class="methodology">
+    <summary>健診方法與假設說明</summary>
+    <div class="m-body">
+      <h4>壽險需求</h4>
+      <p>（家庭年支出 × 剩餘扶養年數）＋ 房貸及負債餘額 ＋ 子女教育基金（每人估 200 萬）＋ 喪葬費用（估 30 萬）。扶養年數以「最小子女 22 歲」為終點估算；沒有子女或無負債時，至少以 1 年家庭支出加喪葬費作為基本保障下限。</p>
+      <h4>意外險建議</h4>
+      <p>年收入 × 5～10 倍（依職業風險等級而定），且不低於 300 萬，作為意外身故或失能時的保障水位。</p>
+      <h4>重大傷病 / 癌症保額建議</h4>
+      <p>依年齡區間粗估一次性給付需求：40 歲以下 100 萬、40～49 歲 150 萬、50～59 歲 200 萬、60 歲以上 250 萬。</p>
+      <h4>住院醫療日額建議</h4>
+      <p>以常見病房差額與看護費估算，建議日額至少 2,000 元/天；若已有實支實付型保單，實際需求可視情況調整。</p>
+      <h4>失能扶助 / 長照月給付建議</h4>
+      <p>月收入的 60%，且不低於 3 萬元/月，用來支應喪失工作能力後的長期生活與照護費用。</p>
+      <p style="margin-top:0.8rem;">以上數字為業界常見的概估公式，用來快速抓出保障落差的方向與量級，並未考慮個人資產、保單細節條款、健保給付等因素，實際投保前請諮詢專業保險或財務顧問。</p>
+    </div>
+  </details>
+
+  <footer class="bottom">本工具不蒐集、不上傳任何輸入資料，所有試算僅在你的瀏覽器中完成；資料僅暫存於本機裝置。</footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var STORAGE_KEY = "insurance-checkup-inputs-v1";
+
+  var FIELD_IDS = ["age","occupation","income","expense","debt","kids","minKidAge",
+    "curLife","curAccident","curCritical","curDailyMed","curDisability"];
+
+  function num(id){
+    var el = document.getElementById(id);
+    var v = parseFloat(el.value);
+    return isNaN(v) ? null : v;
+  }
+
+  function fmt(n){
+    return Math.round(n).toLocaleString("zh-Hant-TW");
+  }
+
+  function statusOf(ratio){
+    if (ratio >= 0.9) return "good";
+    if (ratio >= 0.6) return "warning";
+    return "critical";
+  }
+
+  var STATUS_LABEL = { good:"達成", warning:"待加強", critical:"嚴重不足" };
+  var STATUS_ICON  = { good:"✓", warning:"!", critical:"✕" };
+
+  function computeNeeds(input){
+    var income = input.income || 0;
+    var expense = (input.expense != null) ? input.expense : income * 0.7;
+    var debt = input.debt || 0;
+    var kids = input.kids || 0;
+    var minKidAge = input.minKidAge;
+    var dependentYears = kids > 0 ? Math.max(22 - (minKidAge != null ? minKidAge : 0), 0) : 0;
+
+    var livingCost = expense * dependentYears;
+    var educationFund = kids * 200;
+    var funeralCost = 30;
+    var lifeNeedRaw = livingCost + debt + educationFund + funeralCost;
+    var lifeNeed = Math.max(lifeNeedRaw, expense * 1 + funeralCost);
+
+    var accidentMultiplier = { low:5, mid:7, high:10 }[input.occupation] || 5;
+    var accidentNeed = Math.max(income * accidentMultiplier, 300);
+
+    var age = input.age || 30;
+    var criticalNeed = age < 40 ? 100 : age < 50 ? 150 : age < 60 ? 200 : 250;
+
+    var dailyMedNeed = 2000;
+
+    var monthlyIncomeNT = income * 10000 / 12;
+    var disabilityNeed = Math.max(monthlyIncomeNT * 0.6, 30000);
+
+    return {
+      life: { need: lifeNeed, unit: "萬元" },
+      accident: { need: accidentNeed, unit: "萬元" },
+      critical: { need: criticalNeed, unit: "萬元" },
+      dailyMed: { need: dailyMedNeed, unit: "元/天" },
+      disability: { need: disabilityNeed, unit: "元/月" }
+    };
+  }
+
+  var CATEGORIES = [
+    { key:"life", label:"壽險保障（身故 / 完全失能）", curId:"curLife",
+      adviceNeed:function(gap,u){ return "身故或完全失能保障缺口約 " + fmt(gap) + " 萬元，優先用來補足房貸、子女教育費與家人未來生活費。"; } },
+    { key:"accident", label:"意外險保障", curId:"curAccident",
+      adviceNeed:function(gap,u){ return "意外保障缺口約 " + fmt(gap) + " 萬元，意外險保費相對便宜，是 CP 值最高的補強項目之一。"; } },
+    { key:"critical", label:"重大傷病 / 癌症 / 重大疾病保障", curId:"curCritical",
+      adviceNeed:function(gap,u){ return "重大傷病一次金缺口約 " + fmt(gap) + " 萬元，罹病期間收入中斷，這筆錢是用來撐住生活與治療選擇。"; } },
+    { key:"dailyMed", label:"住院醫療日額", curId:"curDailyMed",
+      adviceNeed:function(gap,u){ return "住院日額缺口約 " + fmt(gap) + " 元/天，差額約是病房升等與看護費用的落差。"; } },
+    { key:"disability", label:"失能扶助 / 長期照護月給付", curId:"curDisability",
+      adviceNeed:function(gap,u){ return "失能或長照月給付缺口約 " + fmt(gap) + " 元/月，這項最容易被忽略，卻是最長期的財務負擔。"; } }
+  ];
+
+  function gatherInput(){
+    return {
+      age: num("age"),
+      occupation: document.getElementById("occupation").value,
+      income: num("income"),
+      expense: num("expense"),
+      debt: num("debt"),
+      kids: num("kids"),
+      minKidAge: num("minKidAge"),
+      curLife: num("curLife"),
+      curAccident: num("curAccident"),
+      curCritical: num("curCritical"),
+      curDailyMed: num("curDailyMed"),
+      curDisability: num("curDisability")
+    };
+  }
+
+  function runDiagnosis(){
+    var input = gatherInput();
+    var needs = computeNeeds(input);
+
+    var results = CATEGORIES.map(function(cat){
+      var current = input[cat.curId] || 0;
+      var need = needs[cat.key].need;
+      var unit = needs[cat.key].unit;
+      var ratio = need > 0 ? current / need : 1;
+      var cappedRatio = Math.min(ratio, 1);
+      var gap = Math.max(need - current, 0);
+      var status = statusOf(ratio);
+      return {
+        label: cat.label, current: current, need: need, unit: unit,
+        ratio: ratio, cappedRatio: cappedRatio, gap: gap, status: status,
+        adviceText: gap > 0 ? cat.adviceNeed(gap, unit) : null
+      };
+    });
+
+    var score = Math.round(
+      results.reduce(function(sum, r){ return sum + r.cappedRatio * 100; }, 0) / results.length
+    );
+
+    renderReport(score, results);
+    saveInputs(input);
+
+    document.getElementById("report-section").hidden = false;
+    document.getElementById("report-section").scrollIntoView({ behavior:"smooth", block:"start" });
+  }
+
+  function overallStatus(score){
+    if (score >= 90) return { status:"good", title:"保障體質良好", desc:"整體保障已大致覆蓋試算需求，可留意下方個別項目是否仍有缺口，並定期複檢。" };
+    if (score >= 60) return { status:"warning", title:"保障仍有加強空間", desc:"部分保障已到位，但仍有缺口值得優先補強，詳見下方優先建議。" };
+    return { status:"critical", title:"保障落差明顯", desc:"目前保障與試算需求有明顯落差，建議從下方「優先建議」中缺口最大的項目開始規劃。" };
+  }
+
+  function renderReport(score, results){
+    var ov = overallStatus(score);
+
+    document.getElementById("scoreNum").textContent = score;
+    var ring = document.getElementById("scoreRing");
+    var ringColor = ov.status === "good" ? "#0ca30c" : ov.status === "warning" ? "#b4790b" : "#d03b3b";
+    ring.style.background = "conic-gradient(" + ringColor + " " + (score * 3.6) + "deg, #e1e0d9 0deg)";
+
+    var pill = document.getElementById("scorePill");
+    pill.className = "status-pill " + ov.status;
+    pill.textContent = STATUS_ICON[ov.status] + " " + STATUS_LABEL[ov.status];
+    document.getElementById("scoreTitle").textContent = ov.title;
+    document.getElementById("scoreDesc").textContent = ov.desc;
+
+    var listEl = document.getElementById("categoryList");
+    listEl.innerHTML = "";
+    results.forEach(function(r){
+      var div = document.createElement("div");
+      div.className = "category";
+      var pct = Math.round(Math.min(r.ratio, 1) * 100);
+      div.innerHTML =
+        '<div class="category-head">' +
+          '<span class="name">' + r.label + '</span>' +
+          '<span class="pill ' + r.status + '">' + STATUS_ICON[r.status] + ' ' + STATUS_LABEL[r.status] + '</span>' +
+        '</div>' +
+        '<div class="bar-track"><div class="bar-fill ' + r.status + '" style="width:' + pct + '%"></div></div>' +
+        '<div class="category-numbers">' +
+          '<span>現有 <b>' + fmt(r.current) + ' ' + r.unit + '</b></span>' +
+          '<span>建議 <b>' + fmt(r.need) + ' ' + r.unit + '</b>（達成率 ' + Math.round(r.ratio * 100) + '%）</span>' +
+        '</div>';
+      listEl.appendChild(div);
+    });
+
+    var adviceEl = document.getElementById("adviceBlock");
+    adviceEl.innerHTML = "";
+    var gaps = results.filter(function(r){ return r.gap > 0; })
+      .sort(function(a,b){ return a.ratio - b.ratio; });
+
+    if (gaps.length === 0){
+      adviceEl.innerHTML = '<div class="all-good">✓ 五大類保障目前都已達到試算建議水位，狀況良好。</div>';
+    } else {
+      gaps.forEach(function(r, i){
+        var div = document.createElement("div");
+        div.className = "advice-item";
+        div.innerHTML =
+          '<span class="rank">' + (i+1) + '</span>' +
+          '<p>' + r.adviceText + '</p>';
+        adviceEl.appendChild(div);
+      });
+    }
+  }
+
+  function saveInputs(input){
+    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(input)); }catch(e){}
+  }
+
+  function restoreInputs(){
+    var raw;
+    try{ raw = localStorage.getItem(STORAGE_KEY); }catch(e){ return; }
+    if (!raw) return;
+    var input;
+    try{ input = JSON.parse(raw); }catch(e){ return; }
+    FIELD_IDS.forEach(function(id){
+      if (input[id] !== undefined && input[id] !== null){
+        document.getElementById(id).value = input[id];
+      }
+    });
+  }
+
+  function resetAll(){
+    FIELD_IDS.forEach(function(id){
+      var el = document.getElementById(id);
+      if (el.tagName === "SELECT") { el.value = "mid"; }
+      else { el.value = ""; }
+    });
+    try{ localStorage.removeItem(STORAGE_KEY); }catch(e){}
+    document.getElementById("report-section").hidden = true;
+  }
+
+  document.getElementById("calcBtn").addEventListener("click", runDiagnosis);
+  document.getElementById("resetBtn").addEventListener("click", resetAll);
+  document.getElementById("printBtn").addEventListener("click", function(){ window.print(); });
+
+  restoreInputs();
+})();
+</script>
+</body>
+</html>
